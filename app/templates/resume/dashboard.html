@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>My Resumes - CNP EXPORT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('resume.dashboard') }}"><span>C</span>CNP EXPORT</a>
+    <nav>
+      <a class="active" href="{{ url_for('resume.dashboard') }}">My Resumes</a>
+      <a href="{{ url_for('resume.template_gallery') }}">Templates</a>
+      <a href="/chat">AI Chat</a>
+      <a href="{{ url_for('auth.logout') }}">Logout</a>
+      <a href="{{ url_for('auth.account') }}">Account</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div>
+        <span class="eyebrow">Your workspace</span>
+        <h1>Welcome back, {{ user.name or user.username }}.</h1>
+        <p>Your profile, skills, and opportunities—organized in one focused workspace.</p>
+      </div>
+      <div class="hero-actions">
+        <a class="button primary" href="{{ url_for('resume.new_resume') }}">Create a resume</a>
+        <a class="button secondary" href="{{ url_for('resume.template_gallery') }}">Browse templates</a>
+      </div>
+    </section>
+
+    <section class="summary-strip">
+      <div><span>Resumes</span><strong>{{ resumes|length }}</strong></div>
+      <div><span>Drafts</span><strong>{{ resumes|selectattr('status', 'equalto', 'draft')|list|length }}</strong></div>
+      <div><span>Last updated</span><strong>{{ resumes[0].updated_at.strftime('%d %b') if resumes else '—' }}</strong></div>
+    </section>
+
+    <section class="resume-section">
+      <div class="section-heading">
+        <div><span class="eyebrow">Saved documents</span><h2>My Resumes</h2></div>
+        <a href="{{ url_for('resume.template_gallery') }}">View all templates →</a>
+      </div>
+      <label class="resume-search">
+        Search resumes
+        <input id="resume-search" type="search" placeholder="Title, status, or summary">
+      </label>
+      <div class="resumes-grid">
+        {% for resume in resumes %}
+          <article class="resume-card" data-search="{{ resume.title }} {{ resume.status }} {{ resume.summary or '' }}">
+            <div class="resume-preview">
+              <div class="preview-head"><i></i><i></i></div>
+              <div class="preview-lines"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="resume-copy">
+              <div class="card-heading">
+                <div><span class="status">{{ resume.status }}</span><h3>{{ resume.title }}</h3></div>
+                <span class="updated">{{ resume.updated_at.strftime('%d %b %Y') }}</span>
+              </div>
+              <p>{{ resume.summary[:110] if resume.summary else 'No summary added yet.' }}</p>
+              <div class="completion"><span style="width: {{ resume.completion_percentage }}%"></span><small>{{ resume.completion_percentage }}% complete</small></div>
+              <div class="card-actions">
+                <a class="action primary" href="{{ url_for('resume.editor', resume_id=resume.id) }}">Open editor</a>
+                <button class="action rename-resume" data-resume-id="{{ resume.id }}" data-title="{{ resume.title }}">Rename</button>
+                <button class="action duplicate-resume" data-resume-id="{{ resume.id }}">Duplicate</button>
+                <a class="action" href="{{ url_for('resume.download_resume', resume_id=resume.id, fmt='pdf') }}">PDF</a>
+                <button class="action danger delete-resume" data-resume-id="{{ resume.id }}">Delete</button>
+              </div>
+            </div>
+          </article>
+        {% else %}
+          <div class="empty-state">
+            <div class="empty-icon">C</div>
+            <h2>Create your first resume</h2>
+            <p>Start from a template or let the AI chat collect your information step by step.</p>
+            <div>
+              <a class="button primary" href="{{ url_for('resume.new_resume') }}">Start from scratch</a>
+              <a class="button secondary" href="/chat">Use AI chat</a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
+  <script>
+    document.getElementById('resume-search').addEventListener('input', (event) => {
+      const query = event.target.value.toLowerCase();
+      document.querySelectorAll('.resume-card').forEach((card) => {
+        card.hidden = !card.dataset.search.toLowerCase().includes(query);
+      });
+    });
+    document.querySelectorAll('.rename-resume').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const title = prompt('Rename resume', button.dataset.title);
+        if (!title?.trim()) return;
+        const response = await fetch(`/resumes/${button.dataset.resumeId}/rename`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title }),
+        });
+        if (response.ok) window.location.reload();
+        else alert('Could not rename the resume.');
+      });
+    });
+    document.querySelectorAll('.duplicate-resume').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const response = await fetch(`/resumes/${button.dataset.resumeId}/duplicate`, { method: 'POST' });
+        if (response.ok) window.location.reload();
+        else alert('Could not duplicate the resume.');
+      });
+    });
+    document.querySelectorAll('.delete-resume').forEach((button) => {
+      button.addEventListener('click', async () => {
+        if (!confirm('Delete this resume and its generated files? This cannot be undone.')) return;
+        const response = await fetch(`/resumes/${button.dataset.resumeId}`, { method: 'DELETE' });
+        if (response.ok) window.location.reload();
+        else alert('Could not delete the resume.');
+      });
+    });
+  </script>
+</body>
+</html>

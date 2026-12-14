@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Create account - CNP EXPORT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <main id="main" class="auth-shell">
+    <section class="brand-panel">
+      <a class="brand" href="#"><span>C</span>CNP EXPORT</a>
+      <div>
+        <span class="eyebrow">Start with your real experience</span>
+        <h1>Turn your profile into your next opportunity.</h1>
+        <p>Create a clear, tailored resume with a live editor, role analysis, and four professional export formats.</p>
+      </div>
+      <small>Secure account · No fabricated qualifications</small>
+    </section>
+    <section class="form-panel">
+      <div class="form-card">
+        <span class="eyebrow">Create workspace</span>
+        <h2>Start building your resume</h2>
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            {% for message in messages %}<div class="flash">{{ message }}</div>{% endfor %}
+          {% endif %}
+        {% endwith %}
+        <form method="post">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <label>Full name<input type="text" name="name" autocomplete="name" required></label>
+          <label>Username<input type="text" name="username" autocomplete="username" required></label>
+          <label>Email<input type="email" name="email" autocomplete="email" required></label>
+          <label>Password<input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+          <button type="submit">Create my account</button>
+        </form>
+        <p>Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

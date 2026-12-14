@@ -1,0 +1,13 @@
+.env
+venv/
+.venv/
+.pytest_cache/
+instance/
+__pycache__/
+*.pyc
+*.db
+*.sqlite3
+rag_chroma/
+rag_pipeline_chroma/
+chat_history.json
+documents/*

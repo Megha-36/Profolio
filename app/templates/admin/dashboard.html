@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Admin Dashboard - CNP EXPORT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('admin.dashboard') }}"><span>C</span>CNP EXPORT Admin</a>
+    <div>
+      <span class="admin-name">{{ admin.name or admin.username }}</span>
+      <a href="{{ url_for('auth.logout') }}">Logout</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div>
+        <span class="eyebrow">Administration</span>
+        <h1>System overview</h1>
+        <p>Review student records, resume activity, exports, chat history, and vector metadata.</p>
+      </div>
+      <div class="status-card">
+        <span>Vector store</span>
+        <strong>{{ 'Online' if vector_status.indexed else 'Offline / empty' }}</strong>
+        <small>{{ vector_status.chunks or 0 }} vectors</small>
+      </div>
+    </section>
+
+    <section class="metrics">
+      <article><span>Students</span><strong>{{ users|length }}</strong></article>
+      <article><span>Resumes</span><strong>{{ resumes|length }}</strong></article>
+      <article><span>Exports</span><strong>{{ files|length }}</strong></article>
+      <article><span>Analyses</span><strong>{{ analyses|length }}</strong></article>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading"><h2>Students</h2><span>{{ users|length }} records</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th></th></tr></thead>
+          <tbody>
+            {% for user in users %}
+            <tr id="users-{{ user.id }}">
+              <td>{{ user.id }}</td><td>{{ user.name or user.username }}</td><td>{{ user.email }}</td>
+              <td><span class="badge">{{ user.role }}</span></td><td>{{ 'Yes' if user.is_active else 'No' }}</td>
+              <td><button class="delete-button" data-entity="users" data-id="{{ user.id }}" {% if user.id == admin.id %}disabled{% endif %}>Delete</button></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading"><h2>Resumes</h2><span>{{ resumes|length }} records</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Student</th><th>Title</th><th>Status</th><th>Updated</th><th></th></tr></thead>
+          <tbody>
+            {% for resume in resumes %}
+            <tr id="resumes-{{ resume.id }}">
+              <td>{{ resume.id }}</td><td>{{ resume.student_id }}</td><td>{{ resume.title }}</td>
+              <td><span class="badge">{{ resume.status }}</span></td><td>{{ resume.updated_at.strftime('%Y-%m-%d') }}</td>
+              <td><button class="delete-button" data-entity="resumes" data-id="{{ resume.id }}">Delete</button></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading"><h2>Generated files</h2><span>{{ files|length }} records</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Resume</th><th>Format</th><th>Version</th><th>Size</th><th></th></tr></thead>
+          <tbody>
+            {% for file in files %}
+            <tr id="generated_files-{{ file.id }}">
+              <td>{{ file.id }}</td><td>{{ file.resume_id }}</td><td>{{ file.file_format or 'legacy' }}</td>
+              <td>{{ file.version_number }}</td><td>{{ file.file_size or '—' }}</td>
+              <td><button class="delete-button" data-entity="generated_files" data-id="{{ file.id }}">Delete</button></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading"><h2>Chat history</h2><span>Latest 100 messages</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Student</th><th>Role</th><th>Message</th><th></th></tr></thead>
+          <tbody>
+            {% for chat in chats %}
+            <tr id="chat_messages-{{ chat.id }}">
+              <td>{{ chat.id }}</td><td>{{ chat.student_id }}</td><td>{{ chat.role }}</td>
+              <td class="message-cell">{{ chat.message }}</td>
+              <td><button class="delete-button" data-entity="chat_messages" data-id="{{ chat.id }}">Delete</button></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading"><h2>Vector metadata</h2><span>{{ vectors|length }} records</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Vector ID</th><th>Reference</th><th>Model</th><th>Database</th><th></th></tr></thead>
+          <tbody>
+            {% for vector in vectors %}
+            <tr id="vector_metadata-{{ vector.id }}">
+              <td><code>{{ vector.embedding_id }}</code></td>
+              <td>{{ vector.reference_type }} / {{ vector.reference_id or '—' }}</td>
+              <td>{{ vector.embedding_model }}</td><td>{{ vector.vector_database }}</td>
+              <td><button class="delete-button" data-entity="vector_metadata" data-id="{{ vector.id }}">Delete</button></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
+  <script>
+    document.querySelectorAll('.delete-button:not(:disabled)').forEach((button) => {
+      button.addEventListener('click', async () => {
+        if (!confirm('Delete this record? This action cannot be undone.')) return;
+        const response = await fetch(`/admin/records/${button.dataset.entity}/${button.dataset.id}`, {
+          method: 'DELETE',
+        });
+        if (response.ok) {
+          document.getElementById(`${button.dataset.entity}-${button.dataset.id}`).remove();
+        } else {
+          const payload = await response.json();
+          alert(payload.error || 'Delete failed.');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

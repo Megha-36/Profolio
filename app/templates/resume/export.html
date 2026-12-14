@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Export Resume - CNP EXPORT</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/export.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+<body data-resume-id="{{ resume.id }}">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('resume.dashboard') }}"><span>C</span>CNP EXPORT</a>
+    <nav><a href="{{ url_for('resume.editor', resume_id=resume.id) }}">Editor</a><a href="{{ url_for('resume.dashboard') }}">My Resumes</a></nav>
+  </header>
+  <main id="main">
+    <section class="hero"><span class="eyebrow">Export & download</span><h1>{{ resume.title }}</h1><p>Generate a fresh version in the format you need. Existing exports remain available for download.</p></section>
+    <section class="formats">
+      {% for format, label, description in [('pdf','PDF','Selectable text · print-ready A4'),('docx','DOCX','Editable Microsoft Word document'),('txt','TXT','Plain-text ATS-friendly copy'),('html','HTML','Web-ready document')] %}
+      <article><span>{{ format.upper() }}</span><h2>{{ label }}</h2><p>{{ description }}</p><button data-format="{{ format }}">Generate {{ label }}</button></article>
+      {% endfor %}
+    </section>
+    <p id="status" aria-live="polite"></p>
+    <section class="history">
+      <div class="heading"><div><span class="eyebrow">Generated files</span><h2>Download history</h2></div><span>{{ files|length }} files</span></div>
+      <div class="table-wrap"><table><thead><tr><th>Format</th><th>Version</th><th>Generated</th><th>Size</th><th></th></tr></thead><tbody>
+        {% for file in files %}
+        <tr><td>{{ file.file_format or 'Legacy' }}</td><td>{{ file.version_number }}</td><td>{{ file.generated_at.strftime('%d %b %Y, %H:%M') }}</td><td>{{ file.file_size or '—' }}{% if file.file_size %} bytes{% endif %}</td><td><a href="{{ url_for('resume.download_resume', resume_id=resume.id, fmt=file.file_format) }}">Download</a></td></tr>
+        {% else %}<tr><td colspan="5">No generated files yet.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
+  <script>
+    const resumeId=Number(document.body.dataset.resumeId), status=document.getElementById('status');
+    document.querySelectorAll('[data-format]').forEach(button=>button.addEventListener('click',async()=>{const format=button.dataset.format;status.textContent=`Generating ${format.toUpperCase()}…`;button.disabled=true;try{const response=await fetch(`/resumes/${resumeId}/export/${format}`,{method:'POST'});const payload=await response.json();if(!response.ok)throw new Error(payload.error||'Export failed');status.textContent=`${format.toUpperCase()} version ${payload.version_number} is ready.`;window.location.href=payload.download_url;}catch(error){status.textContent=error.message;}finally{button.disabled=false;}}));
+  </script>
+</body>
+</html>

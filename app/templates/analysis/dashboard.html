@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Job Description Analysis - CNP EXPORT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/analysis.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+<body data-resume-id="{{ resume.id }}">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('resume.dashboard') }}"><span>C</span>CNP EXPORT</a>
+    <nav>
+      <a href="{{ url_for('resume.editor', resume_id=resume.id) }}">Editor</a>
+      <a class="active" href="{{ url_for('analysis.dashboard', resume_id=resume.id) }}">Job Analysis</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div>
+        <span class="eyebrow">Role fit analysis</span>
+        <h1>Compare your resume with a real job description.</h1>
+        <p>We identify relevant terms and gaps from your entered resume data. This is an indicative comparison—not a guarantee of ATS selection.</p>
+      </div>
+      <div class="resume-name">
+        <span>Analyzing</span>
+        <strong>{{ resume.title }}</strong>
+      </div>
+    </section>
+
+    <section class="analysis-grid">
+      <form id="analysis-form" class="panel input-panel">
+        <div class="panel-heading">
+          <span class="eyebrow">Source job</span>
+          <h2>Paste the description</h2>
+        </div>
+        <div class="field-row">
+          <label>
+            Role title
+            <input id="job-title" type="text" placeholder="e.g. Backend Engineer">
+          </label>
+          <label>
+            Company
+            <input id="company" type="text" placeholder="e.g. Acme">
+          </label>
+        </div>
+        <label>
+          Job description
+          <textarea id="job-description" rows="16" required placeholder="Paste the complete job description here…"></textarea>
+        </label>
+        <button class="primary-button" type="submit">Analyze job description</button>
+        <p id="form-error" class="error" role="alert"></p>
+      </form>
+
+      <section class="panel results-panel" aria-live="polite">
+        <div class="panel-heading">
+          <span class="eyebrow">Analysis</span>
+          <h2>Resume alignment</h2>
+        </div>
+        <div id="empty-result" class="empty-result">
+          <div class="empty-mark">A</div>
+          <p>Your matched and missing keywords will appear here.</p>
+        </div>
+        <div id="result" hidden>
+          <div class="score-block">
+            <div>
+              <span>Indicative match</span>
+              <strong id="match-score">0%</strong>
+            </div>
+            <div class="score-track"><span id="score-bar"></span></div>
+          </div>
+
+          <div class="keyword-columns">
+            <div>
+              <h3>Matched</h3>
+              <div id="matched-list" class="keyword-list"></div>
+            </div>
+
+            <div class="keyword-columns requirement-columns">
+              <div><h3>Required requirements</h3><div id="required-list" class="keyword-list"></div></div>
+              <div><h3>Preferred requirements</h3><div id="preferred-list" class="keyword-list"></div></div>
+            </div>
+            <div>
+              <h3>Missing / underrepresented</h3>
+              <div id="missing-list" class="keyword-list"></div>
+            </div>
+          </div>
+
+          <div class="suggestion-block">
+            <h3>Improvement suggestions</h3>
+            <ul id="suggestion-list"></ul>
+          </div>
+          <p class="disclaimer">This score compares text only. It does not predict an employer’s decision or guarantee ATS selection.</p>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
+  <script>
+    const resumeId = Number(document.body.dataset.resumeId);
+    const form = document.getElementById('analysis-form');
+    const errorElement = document.getElementById('form-error');
+
+    function addKeywords(elementId, values, className) {
+      const element = document.getElementById(elementId);
+      element.replaceChildren();
+      values.slice(0, 20).forEach((value) => {
+        const chip = document.createElement('span');
+        chip.className = className;
+        chip.textContent = value;
+        element.append(chip);
+      });
+      if (!values.length) {
+        const empty = document.createElement('span');
+        empty.className = 'keyword-empty';
+        empty.textContent = 'None identified';
+        element.append(empty);
+      }
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      errorElement.textContent = '';
+      const button = form.querySelector('button');
+      button.disabled = true;
+      button.textContent = 'Analyzing…';
+
+      try {
+        const response = await fetch(`/analysis/resumes/${resumeId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: document.getElementById('job-title').value,
+            company: document.getElementById('company').value,
+            content: document.getElementById('job-description').value,
+          }),
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Analysis failed');
+
+        const analysis = payload.analysis;
+        document.getElementById('empty-result').hidden = true;
+        document.getElementById('result').hidden = false;
+        document.getElementById('match-score').textContent = `${analysis.match_percentage}%`;
+        document.getElementById('score-bar').style.width = `${analysis.match_percentage}%`;
+        addKeywords('matched-list', analysis.matched_keywords, 'keyword matched');
+        addKeywords('missing-list', analysis.missing_keywords, 'keyword missing');
+        addKeywords('required-list', analysis.required_keywords || [], 'keyword matched');
+        addKeywords('preferred-list', analysis.preferred_keywords || [], 'keyword missing');
+        const suggestions = document.getElementById('suggestion-list');
+        suggestions.replaceChildren();
+        analysis.suggestions.forEach((suggestion) => {
+          const item = document.createElement('li');
+          item.textContent = suggestion;
+          suggestions.append(item);
+        });
+      } catch (error) {
+        errorElement.textContent = error.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Analyze job description';
+      }
+    });
+  </script>
+</body>
+</html>

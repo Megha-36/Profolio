@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Resume - CNP EXPORT</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/create.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('resume.dashboard') }}"><span>C</span>CNP EXPORT</a>
+    <nav><a href="{{ url_for('resume.dashboard') }}">My Resumes</a><a href="{{ url_for('resume.template_gallery') }}">Templates</a></nav>
+  </header>
+  <main id="main">
+    <section class="hero">
+      <span class="eyebrow">Create resume</span>
+      <h1>Start with a structure that fits your story.</h1>
+      <p>Choose a template now or begin with the ATS Classic layout and switch later without losing data.</p>
+    </section>
+    <section class="options">
+      <a class="option option-primary" href="{{ url_for('resume.new_resume') }}">
+        <span>01</span><h2>Start from scratch</h2><p>Use a clean ATS-friendly starting point and complete each section in the editor.</p><strong>Continue →</strong>
+      </a>
+      <a class="option" href="{{ url_for('resume.template_gallery') }}">
+        <span>02</span><h2>Choose a template</h2><p>Browse ten distinct layouts designed for students, developers, creatives, and experienced professionals.</p><strong>Browse gallery →</strong>
+      </a>
+      <a class="option" href="/chat">
+        <span>03</span><h2>Build with AI chat</h2><p>Collect verified information in a guided conversation and compile it into an editable resume.</p><strong>Open AI chat →</strong>
+      </a>
+    </section>
+  </main>
+</body>
+</html>

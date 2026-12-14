@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{{ resume.title }} - CNP EXPORT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/resume-editor.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+<body
+  data-resume-id="{{ resume.id }}"
+  data-initial='{{ resume_data|tojson }}'
+  data-section-order='{{ resume.section_order|tojson }}'
+  data-design='{{ resume.design_json|tojson }}'
+  data-template='{{ template_layout }}'
+  data-template-config='{{ template_config|tojson }}'
+  data-resume-type='{{ resume.resume_type }}'
+  data-target-role='{{ resume.target_role or "" }}'
+>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="app-header">
+    <a class="brand" href="{{ url_for('resume.dashboard') }}" aria-label="CNP EXPORT dashboard">
+      <span class="brand-mark">C</span>
+      <span>CNP EXPORT</span>
+    </a>
+    <div class="document-title">
+      <span class="eyebrow">Editing</span>
+      <strong>{{ resume.title }}</strong>
+    </div>
+    <div class="header-actions">
+      <span id="save-status" class="save-status" aria-live="polite">Saved</span>
+      <button id="preview-toggle" class="button button-secondary mobile-only" type="button">Preview</button>
+      <a class="button button-secondary" href="{{ url_for('analysis.dashboard', resume_id=resume.id) }}">Job Analysis</a>
+      <button id="export-button" class="button button-primary" type="button">Export</button>
+      <a class="button button-secondary" href="{{ url_for('resume.dashboard') }}">My Resumes</a>
+    </div>
+  </header>
+
+  <main id="main" class="editor-shell">
+    <aside id="editor-panel" class="editor-panel">
+      <div class="editor-toolbar">
+        <div>
+          <span class="eyebrow">Resume editor</span>
+          <h1>Build your story</h1>
+        </div>
+        <div class="toolbar-buttons">
+          <button id="ai-optimize-button" class="button button-secondary" type="button">AI optimize</button>
+          <button id="save-version-button" class="button button-secondary" type="button">Save version</button>
+          <button id="add-section-button" class="icon-button" type="button" aria-label="Add section">+</button>
+        </div>
+      </div>
+
+      <nav id="section-nav" class="section-nav" aria-label="Resume sections"></nav>
+
+      <section class="controls-card">
+        <div class="control-heading">
+          <h2>Document style</h2>
+          <span>Applies instantly</span>
+        </div>
+        <label>
+          Profile type
+          <select id="resume-type-select">
+            <option value="student">Student</option>
+            <option value="fresher">Fresher</option>
+            <option value="intern">Intern</option>
+            <option value="experienced_professional">Experienced professional</option>
+            <option value="freelancer">Freelancer</option>
+            <option value="entrepreneur">Entrepreneur</option>
+          </select>
+        </label>
+        <label>
+          Target role
+          <input id="target-role-input" type="text" maxlength="255" placeholder="e.g. Backend Engineer">
+        </label>
+        <label>
+          Template
+          <select id="template-select">
+            <option value="">Select a template</option>
+            {% for template in templates %}
+              <option
+                value="{{ template.id }}"
+                data-layout="{{ template.layout }}"
+                data-accent="{{ template.config_json.accent }}"
+                data-font="{{ template.config_json.font }}"
+                {% if resume.template_id == template.id %}selected{% endif %}
+              >
+                {{ template.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="control-grid">
+          <label>
+            Font
+            <select id="font-select">
+              <option value="Inter">Inter</option>
+              <option value="Manrope">Manrope</option>
+              <option value="Arial">Arial</option>
+              <option value="Georgia">Georgia</option>
+            </select>
+          </label>
+          <label>
+            Accent
+            <input id="accent-input" type="color" value="#147d78">
+          </label>
+        </div>
+      </section>
+
+      <section class="controls-card profile-photo-card">
+        <div class="control-heading"><h2>Profile photo</h2><span>Optional</span></div>
+        <div class="photo-row">
+          <img id="profile-photo-preview" src="{{ resume_data.personal.profile_image or '' }}" alt="Profile preview" {% if not resume_data.personal.profile_image %}hidden{% endif %}>
+          <div>
+            <input id="profile-photo-input" type="file" accept="image/jpeg,image/png,image/webp">
+            <button id="profile-photo-upload" class="button button-secondary" type="button">Upload photo</button>
+            <button id="profile-photo-remove" class="text-button danger" type="button" {% if not resume_data.personal.profile_image %}hidden{% endif %}>Remove</button>
+            <p id="profile-photo-status" class="save-status"></p>
+          </div>
+        </div>
+      </section>
+
+      <div id="editor-content" class="editor-content"></div>
+    </aside>
+
+    <section id="preview-panel" class="preview-panel" aria-label="Live resume preview">
+      <div class="preview-toolbar">
+        <div>
+          <span class="eyebrow">Live preview</span>
+          <div class="page-navigation">
+            <button id="page-prev" type="button" aria-label="Previous page">←</button>
+            <strong id="page-label">A4 · Page 1 of 1</strong>
+            <button id="page-next" type="button" aria-label="Next page">→</button>
+          </div>
+        </div>
+        <div class="zoom-control">
+          <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+          <span id="zoom-value">92%</span>
+          <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+        </div>
+      </div>
+      <div class="preview-stage">
+        <article id="resume-preview" class="resume-page"></article>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="add-section-dialog">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">Add to resume</span>
+          <h2>Choose a section</h2>
+        </div>
+        <button class="icon-button" value="cancel" aria-label="Close">×</button>
+      </div>
+      <div id="add-section-options" class="section-options"></div>
+    </form>
+  </dialog>
+
+  <dialog id="ai-dialog">
+    <form id="ai-form" method="dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">AI assistance</span>
+          <h2>Improve without inventing facts</h2>
+        </div>
+        <button class="icon-button" value="cancel" aria-label="Close">×</button>
+      </div>
+      <div class="ai-fields">
+        <label>
+          Optimization task
+          <select id="ai-task">
+            <option value="summary">Professional summary</option>
+            <option value="project">Project description</option>
+            <option value="achievements">Achievement wording</option>
+            <option value="grammar">Grammar correction</option>
+            <option value="keywords">Technical keyword suggestions</option>
+            <option value="missing_sections">Missing-section detection</option>
+            <option value="role_suggestions">Role-specific suggestions</option>
+            <option value="ats_formatting">ATS formatting recommendations</option>
+          </select>
+        </label>
+        <label>
+          Target field
+          <select id="ai-target"></select>
+        </label>
+        <label>
+          AI suggestion — edit before approval
+          <textarea id="ai-suggestion" rows="8" placeholder="Generate a suggestion to review it here."></textarea>
+        </label>
+        <p id="ai-status" class="ai-status" aria-live="polite"></p>
+        <div class="ai-actions">
+          <button id="ai-generate" class="button button-secondary" type="button">Generate suggestion</button>
+          <button id="ai-reject" class="button button-secondary" type="button">Reject</button>
+          <button id="ai-approve" class="button button-primary" type="button" disabled>Approve and save</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="export-dialog">
+    <div class="dialog-heading">
+      <div>
+        <span class="eyebrow">Download resume</span>
+        <h2>Choose a format</h2>
+      </div>
+      <button id="close-export" class="icon-button" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="export-options">
+      <button data-export-format="pdf"><strong>PDF</strong><span>Selectable text · A4</span></button>
+      <button data-export-format="docx"><strong>DOCX</strong><span>Editable Word document</span></button>
+      <button data-export-format="txt"><strong>TXT</strong><span>Plain-text ATS copy</span></button>
+      <button data-export-format="html"><strong>HTML</strong><span>Web-ready document</span></button>
+    </div>
+    <p id="export-status" class="ai-status" aria-live="polite"></p>
+  </dialog>
+
+  <dialog id="version-dialog">
+    <div class="dialog-heading">
+      <div><span class="eyebrow">Resume history</span><h2>Saved versions</h2></div>
+      <button id="close-version" class="icon-button" type="button" aria-label="Close">×</button>
+    </div>
+    <div id="version-list" class="version-list"></div>
+  </dialog>
+
+  <script src="{{ url_for('static', filename='js/csrf.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/resume-editor.js') }}" defer></script>
+</body>
+</html>

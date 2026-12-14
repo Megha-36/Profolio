@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Account Settings - CNP EXPORT</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/account.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('resume.dashboard') }}"><span>C</span>CNP EXPORT</a>
+    <nav><a href="{{ url_for('resume.dashboard') }}">My Resumes</a><a href="{{ url_for('auth.logout') }}">Logout</a></nav>
+  </header>
+  <main id="main">
+    <section class="hero"><span class="eyebrow">Account & privacy</span><h1>{{ user.name or user.username }}</h1><p>Manage your personal data and account controls.</p></section>
+    <section class="settings-grid">
+      <article><span>Data portability</span><h2>Download your data</h2><p>Receive your account profile, resumes, chat history, and generated-file metadata in JSON format.</p><a href="{{ url_for('auth.export_account_data') }}">Export account data</a></article>
+      <article class="danger-card"><span>Permanent action</span><h2>Delete your account</h2><p>This deletes your account, resumes, chats, and generated-file records. It cannot be undone.</p><button id="delete-account">Delete account</button></article>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
+  <script>
+    document.getElementById('delete-account').addEventListener('click',async()=>{if(!confirm('Delete your account and all associated resume data?'))return;const response=await fetch('/auth/account',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmed:true})});const payload=await response.json();if(!response.ok){alert(payload.error||'Account deletion failed');return;}window.location.href='/auth/register';});
+  </script>
+</body>
+</html>

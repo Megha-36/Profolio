@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Resume Templates - CNP EXPORT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/template-gallery.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('resume.dashboard') }}">
+      <span>C</span>
+      CNP EXPORT
+    </a>
+    <nav>
+      <a href="{{ url_for('resume.dashboard') }}">My Resumes</a>
+      <a class="active" href="{{ url_for('resume.template_gallery') }}">Templates</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div>
+        <span class="eyebrow">Resume gallery</span>
+        <h1>Choose a structure that fits your story.</h1>
+        <p>Every template has a distinct layout and ATS-friendly information hierarchy. Switching templates never changes your resume data.</p>
+      </div>
+      <div class="hero-stat">
+        <strong>{{ templates|length }}</strong>
+        <span>distinct templates</span>
+      </div>
+    </section>
+
+    <section class="gallery">
+      {% for template in templates %}
+        <article class="template-card">
+          <div class="thumbnail thumbnail-{{ template.layout }}" aria-hidden="true">
+            <div class="thumb-header">
+              <i></i><i></i>
+            </div>
+            <div class="thumb-grid">
+              <div class="thumb-side">
+                <i></i><i></i><i></i><i></i>
+              </div>
+              <div class="thumb-main">
+                <i></i><i></i><i></i><i></i><i></i>
+              </div>
+            </div>
+          </div>
+          <div class="template-copy">
+            <div>
+              <span class="template-number">{{ '%02d' % loop.index }}</span>
+              <h2>{{ template.name }}</h2>
+            </div>
+            <p>{{ template.description }}</p>
+            <div class="template-meta">
+              <span>{{ template.layout }}</span>
+              <span>A4 · 1–2 pages</span>
+            </div>
+            {% if resume_id %}
+              <button class="select-template" data-template-id="{{ template.id }}" data-resume-id="{{ resume_id }}">
+                Select template
+              </button>
+            {% else %}
+              <a class="select-template" href="{{ url_for('resume.new_resume', template_id=template.id) }}">
+                Start with this template
+              </a>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
+  <script>
+    document.querySelectorAll('.select-template[data-template-id]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const response = await fetch(`/resumes/${button.dataset.resumeId}/template`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ template_id: Number(button.dataset.templateId) }),
+        });
+        if (response.ok) {
+          window.location.href = `/resumes/${button.dataset.resumeId}/editor`;
+        } else {
+          button.textContent = 'Could not select template';
+        }
+      });
+    });
+  </script>
+</body>
+</html>

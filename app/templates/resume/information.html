@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Resume Information - CNP EXPORT</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/information.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+<body data-resume-id="{{ resume.id }}">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('resume.dashboard') }}"><span>C</span>CNP EXPORT</a>
+    <nav><a href="{{ url_for('resume.editor', resume_id=resume.id) }}">Editor</a><a href="{{ url_for('resume.export_page', resume_id=resume.id) }}">Export</a></nav>
+  </header>
+  <main id="main">
+    <section class="hero">
+      <span class="eyebrow">Resume information</span>
+      <h1>{{ resume.title }}</h1>
+      <p>Enter verified information here. Changes autosave and immediately update the live editor.</p>
+    </section>
+    <section class="form-layout">
+      <aside>
+        <span class="eyebrow">Sections</span>
+        <nav id="section-nav"></nav>
+      </aside>
+      <div>
+        <div id="form-content"></div>
+        <div class="form-actions">
+          <span id="save-status">Saved</span>
+          <a href="{{ url_for('resume.editor', resume_id=resume.id) }}">Open live editor →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
+  <script>
+    const resumeId = Number(document.body.dataset.resumeId);
+    const initial = {{ resume_data|tojson }};
+    const sections = [
+      ['personal','Personal Profile'],
+      ['summary','Professional Summary'],
+      ['education','Education'],
+      ['skills','Skills'],
+      ['projects','Projects'],
+      ['experience','Experience'],
+      ['certifications','Certifications'],
+      ['achievements','Achievements'],
+    ];
+    const fields = {
+      personal:['name','professional_headline','email','phone','location','linkedin','github','website'],
+      education:['institution_name','degree','department','semester','start_year','end_year','cgpa_or_percentage','coursework','academic_achievements'],
+      skills:['skill_name','skill_category','proficiency_level'],
+      projects:['project_name','role','duration','technologies','description','contributions','outcomes','github_url','live_url'],
+      experience:['company_name','job_title','employment_type','start_date','end_date','responsibilities','achievements','technologies'],
+      certifications:['certification_name','issuing_organization','issue_date','credential_id','credential_url'],
+      achievements:['achievement_title','category','date','organization','description'],
+    };
+    const labels = Object.fromEntries(Object.values(fields).flat().map(key => [key,key.replaceAll('_',' ').replace(/\b\w/g,c => c.toUpperCase())]));
+    const state = {active:'personal', data:{personal:{},summary:'',education:[],skills:[],projects:[],experience:[],certifications:[],achievements:[],...initial}};
+    const nav=document.getElementById('section-nav'), content=document.getElementById('form-content'), status=document.getElementById('save-status');
+    let timer;
+    function renderNav(){nav.replaceChildren();sections.forEach(([key,label])=>{const button=document.createElement('button');button.textContent=label;button.className=key===state.active?'active':'';button.onclick=()=>{state.active=key;renderNav();render();};nav.append(button);});}
+    function inputFor(section,key,value,index=null){const label=document.createElement('label');label.textContent=labels[key];const input=document.createElement(['description','coursework','academic_achievements','responsibilities','contributions','outcomes','achievements'].includes(key)?'textarea':'input');if(input.tagName==='INPUT'){input.type=['email','phone','url','date','number'].includes(key)?(key==='phone'?'tel':key):'text';}input.value=value||'';input.dataset.section=section;input.dataset.key=key;if(index!==null)input.dataset.index=index;label.append(input);return label;}
+    function render(){content.replaceChildren();const key=state.active;const heading=document.createElement('h2');heading.textContent=sections.find(([item])=>item===key)[1];content.append(heading);if(key==='summary'){content.append(inputFor(key,'summary',state.data.summary));return;}if(key==='personal'){const grid=document.createElement('div');grid.className='field-grid';fields.personal.forEach(field=>grid.append(inputFor(key,field,state.data.personal[field])));content.append(grid);return;}const entries=state.data[key]||[];entries.forEach((entry,index)=>{const card=document.createElement('article');card.className='entry';const grid=document.createElement('div');grid.className='field-grid';fields[key].forEach(field=>grid.append(inputFor(key,field,entry[field],index)));card.append(grid);const remove=document.createElement('button');remove.type='button';remove.className='remove';remove.textContent='Remove entry';remove.onclick=()=>{entries.splice(index,1);render();queueSave();};card.append(remove);content.append(card);});const add=document.createElement('button');add.type='button';add.className='add';add.textContent='+ Add entry';add.onclick=()=>{entries.push(Object.fromEntries(fields[key].map(field=>[field,''])));render();queueSave();};content.append(add);}
+    function queueSave(){status.textContent='Saving…';clearTimeout(timer);timer=setTimeout(save,650);}
+    async function save(){try{const response=await fetch(`/resumes/${resumeId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:state.data})});const payload=await response.json();if(!response.ok)throw new Error(payload.details?.join(' ')||payload.error);status.textContent='Saved';}catch(error){status.textContent=error.message;}}
+    content.addEventListener('input',event=>{const input=event.target;if(!input.dataset.section)return;const key=input.dataset.section;if(key==='personal')state.data.personal[input.dataset.key]=input.value;else if(key==='summary')state.data.summary=input.value;else state.data[key][Number(input.dataset.index)][input.dataset.key]=input.value;queueSave();});
+    renderNav();render();
+  </script>
+</body>
+</html>

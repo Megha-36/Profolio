@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Sign in - CNP EXPORT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <main id="main" class="auth-shell">
+    <section class="brand-panel">
+      <a class="brand" href="#"><span>C</span>CNP EXPORT</a>
+      <div>
+        <span class="eyebrow">Your career, clearly told</span>
+        <h1>Your Profile.<br>Your Skills.<br>Your Next Opportunity.</h1>
+        <p>Build focused resumes, compare roles, and export professional documents without losing your own voice.</p>
+      </div>
+      <small>Private by design · You approve every AI suggestion</small>
+    </section>
+    <section class="form-panel">
+      <div class="form-card">
+        <span class="eyebrow">Welcome back</span>
+        <h2>Sign in to your workspace</h2>
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            {% for message in messages %}<div class="flash">{{ message }}</div>{% endfor %}
+          {% endif %}
+        {% endwith %}
+        <form method="post">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <label>Username<input type="text" name="username" autocomplete="username" required></label>
+          <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+          <button type="submit">Continue to CNP EXPORT</button>
+        </form>
+        <p>New to CNP EXPORT? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

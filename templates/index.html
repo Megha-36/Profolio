@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>AI Resume Chat - CNP EXPORT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('resume.dashboard') }}"><span>C</span>CNP EXPORT</a>
+    <nav>
+      <a href="{{ url_for('resume.dashboard') }}">My Resumes</a>
+      <a href="{{ url_for('resume.template_gallery') }}">Templates</a>
+      <a class="active" href="/chat">AI Chat</a>
+      <a href="{{ url_for('auth.logout') }}">Logout</a>
+    </nav>
+  </header>
+
+  <main id="main" class="chat-shell">
+    <aside class="history-panel">
+      <div class="panel-heading">
+        <div><span class="eyebrow">Conversation</span><h1>Resume chat</h1></div>
+        <button id="clear-history" type="button">Clear</button>
+      </div>
+      <p class="help-text">Share verified facts one section at a time. The assistant will never invent qualifications.</p>
+      <div id="history-list" class="history-list"></div>
+    </aside>
+
+    <section class="conversation">
+      <div class="conversation-heading">
+        <div>
+          <span class="eyebrow">AI Resume Architect</span>
+          <strong>{{ model }}</strong>
+        </div>
+        <span class="privacy">Private session</span>
+      </div>
+      <div id="chat" class="chat-area">
+        <div class="welcome">
+          <span>C</span>
+          <h2>Let’s build a resume grounded in your real experience.</h2>
+          <p>Start with your role, education, skills, projects, experience, certifications, or achievements.</p>
+        </div>
+      </div>
+      <form id="form" class="composer">
+        <button id="upload-btn" class="attach" type="button" aria-label="Upload a knowledge file">+</button>
+        <input id="file-input" type="file" hidden>
+        <textarea id="input" rows="1" placeholder="Describe a verified experience or ask for help…"></textarea>
+        <button id="send" class="send" type="submit">Send</button>
+        <button id="compile-btn" class="compile" type="button">Compile resume</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
+  <script>
+    const chat = document.getElementById('chat');
+    const form = document.getElementById('form');
+    const input = document.getElementById('input');
+    const send = document.getElementById('send');
+    const uploadButton = document.getElementById('upload-btn');
+    const fileInput = document.getElementById('file-input');
+    const historyList = document.getElementById('history-list');
+    const clearHistoryButton = document.getElementById('clear-history');
+    const compileButton = document.getElementById('compile-btn');
+    let history = [];
+
+    function addMessage(text, role) {
+      const message = document.createElement('div');
+      message.className = `message ${role}`;
+      message.textContent = text;
+      chat.append(message);
+      chat.scrollTop = chat.scrollHeight;
+      return message;
+    }
+
+    function formatTime(timestamp) {
+      if (!timestamp) return '';
+      return new Date(timestamp).toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    }
+
+    function renderHistory(entries) {
+      historyList.replaceChildren();
+      if (!entries.length) {
+        const empty = document.createElement('p');
+        empty.className = 'history-empty';
+        empty.textContent = 'No saved messages yet.';
+        historyList.append(empty);
+        return;
+      }
+      entries.slice(-20).forEach((entry) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'history-item';
+        const role = document.createElement('span');
+        role.textContent = entry.role === 'assistant' ? 'Assistant' : 'You';
+        const preview = document.createElement('strong');
+        preview.textContent = entry.message;
+        const time = document.createElement('small');
+        time.textContent = formatTime(entry.timestamp);
+        item.append(role, preview, time);
+        item.addEventListener('click', () => {
+          input.value = entry.message;
+          input.focus();
+        });
+        historyList.append(item);
+      });
+    }
+
+    async function loadHistory() {
+      try {
+        const response = await fetch('/chat/history');
+        history = await response.json();
+        renderHistory(history);
+      } catch {
+        historyList.innerHTML = '<p class="history-empty">History is unavailable.</p>';
+      }
+    }
+
+    function resizeInput() {
+      input.style.height = 'auto';
+      input.style.height = `${Math.min(input.scrollHeight, 150)}px`;
+    }
+
+    input.addEventListener('input', resizeInput);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    uploadButton.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      if (!fileInput.files.length) return;
+      const status = addMessage(`Uploading ${fileInput.files[0].name}…`, 'typing');
+      const formData = new FormData();
+      formData.append('file', fileInput.files[0]);
+      try {
+        const response = await fetch('/files/upload', { method: 'POST', body: formData });
+        const payload = await response.json();
+        status.remove();
+        addMessage(payload.index_error || payload.note || 'File uploaded and indexed.', 'assistant');
+      } catch (error) {
+        status.remove();
+        addMessage(`Upload failed: ${error.message}`, 'error');
+      } finally {
+        fileInput.value = '';
+      }
+    });
+
+    clearHistoryButton.addEventListener('click', async () => {
+      if (!confirm('Clear this conversation history?')) return;
+      const response = await fetch('/chat/history/clear', { method: 'POST' });
+      if (response.ok) {
+        history = [];
+        renderHistory([]);
+      }
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const message = input.value.trim();
+      if (!message) return;
+      addMessage(message, 'user');
+      input.value = '';
+      resizeInput();
+      send.disabled = true;
+      const typing = addMessage('Thinking…', 'typing');
+      try {
+        const response = await fetch('/chat/message', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message, history }),
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Chat failed');
+        typing.remove();
+        addMessage(payload.reply, 'assistant');
+        await loadHistory();
+      } catch (error) {
+        typing.remove();
+        addMessage(error.message, 'error');
+      } finally {
+        send.disabled = false;
+        input.focus();
+      }
+    });
+
+    compileButton.addEventListener('click', async () => {
+      compileButton.disabled = true;
+      const typing = addMessage('Compiling verified chat details into a resume…', 'typing');
+      try {
+        const compileResponse = await fetch('/chat/compile', { method: 'POST' });
+        const compiled = await compileResponse.json();
+        if (!compileResponse.ok) throw new Error(compiled.error || 'Compilation failed');
+        const resumeResponse = await fetch('/resumes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(compiled.data),
+        });
+        const resume = await resumeResponse.json();
+        if (!resumeResponse.ok) throw new Error(resume.error || 'Resume creation failed');
+        typing.remove();
+        const result = document.createElement('div');
+        result.className = 'message assistant';
+        result.innerHTML = `<strong>Resume created.</strong><br><a href="/resumes/${resume.resume.id}/editor">Open editor</a>`;
+        chat.append(result);
+      } catch (error) {
+        typing.remove();
+        addMessage(error.message, 'error');
+      } finally {
+        compileButton.disabled = false;
+      }
+    });
+
+    loadHistory();
+  </script>
+</body>
+</html>
